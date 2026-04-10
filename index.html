@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng Dao động Cầu - FEM (Ứng suất cho phép)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="mainContainer">
+        <!-- LEFT PANEL -->
+        <div id="controlPanel">
+            <div class="panel-header">
+                <h1>🌉 CẦU DÂY VĂNG - FEM</h1>
+                <p>Mô phỏng dao động theo thời gian thực - Kiểm tra ứng suất</p>
+            </div>
+
+            <!-- CẤU TRÚC NHỊP CẦU -->
+            <div class="section">
+                <h3>📐 CẤU TRÚC NHỊP CẦU</h3>
+                <div class="input-group">
+                    <label>Số nhịp phụ (tổng)</label>
+                    <input type="number" id="inputSecondaryCount" value="2" min="0" max="10" step="1">
+                    <div class="input-hint">Tổng số nhịp phụ (các nhịp hai bên)</div>
+                </div>
+                <div class="input-group">
+                    <label>Chiều dài nhịp phụ (m)</label>
+                    <input type="number" id="inputSecondaryLength" value="100" min="20" max="300" step="0.1">
+                </div>
+                <div class="input-group">
+                    <label>Chiều dài nhịp chính (m)</label>
+                    <input type="number" id="inputMainLength" value="150" min="50" max="500" step="0.1">
+                    <div class="input-hint">Nhịp chính (giữa cầu)</div>
+                </div>
+                <div class="calculation-info">
+                    <strong>Tổng chiều dài:</strong> <span id="totalLengthDisplay">350.0</span> m<br>
+                    <strong>Kiểm tra ứng suất:</strong> <span id="stressCheckDisplay">---</span>
+                </div>
+            </div>
+
+            <!-- ĐẶC TÍNH KẾT CẤU & VẬT LIỆU -->
+            <div class="section">
+                <h3>⚙️ ĐẶC TÍNH KẾT CẤU & VẬT LIỆU</h3>
+                <div class="input-group">
+                    <label>Khối lượng kết cấu (kg)</label>
+                    <input type="number" id="inputMass" value="2500000" step="100000">
+                </div>
+                <div class="input-group">
+                    <label>Độ cứng k (N/m)</label>
+                    <input type="number" id="inputStiffness" value="180000000" min="10000000" max="1000000000" step="1000000">
+                </div>
+                <div class="input-group">
+                    <label>Hệ số cản c (N·s/m)</label>
+                    <input type="number" id="inputDamping" value="300000" min="10000" max="5000000" step="10000">
+                </div>
+                <div class="input-group">
+                    <label>Mô đun đàn hồi E (GPa)</label>
+                    <input type="number" id="inputE" value="200" step="1" min="10" max="500">
+                    <div class="input-hint">Thép ~200 GPa, Bê tông ~30 GPa</div>
+                </div>
+                <div class="input-group">
+                    <label>Ứng suất cho phép [σ] (MPa)</label>
+                    <input type="number" id="inputSigma" value="250" step="5" min="10" max="1000">
+                    <div class="input-hint">Giới hạn chảy thép ~250 MPa, BT cường độ cao ~40 MPa</div>
+                </div>
+                <div class="input-group">
+                    <label>Chiều cao dầm h (m) *</label>
+                    <input type="number" id="inputHeight" value="2.5" step="0.1" min="0.5" max="10">
+                    <div class="input-hint">Khoảng cách từ trục TH đến thớ ngoài cùng (≈ nửa chiều cao dầm)</div>
+                </div>
+                <div class="input-group">
+                    <label>Hệ số dạng dao động c</label>
+                    <input type="number" id="inputCoeffC" value="10.8" step="0.1" min="9" max="12">
+                    <div class="input-hint">9.6–12, phụ thuộc điều kiện biên</div>
+                </div>
+            </div>
+
+            <!-- TẢI TRỌNG DI ĐỘNG -->
+            <div class="section">
+                <h3>🚛 TẢI TRỌNG DI ĐỘNG</h3>
+                <div class="input-group">
+                    <label>Khối lượng xe (kg)</label>
+                    <input type="number" id="inputVehicleMass" value="30000" min="5000" max="100000" step="1000">
+                </div>
+                <div class="input-group">
+                    <label>Hệ số lực F₀</label>
+                    <input type="number" id="inputForce" value="30" step="1">
+                </div>
+                <div class="input-group">
+                    <label>Vận tốc xe v (m/s)</label>
+                    <input type="number" id="inputVehicleSpeed" value="20" min="5" max="40" step="1">
+                    <div class="input-hint">Hiện tại: <span id="speedKmph">72.0</span> km/h</div>
+                </div>
+            </div>
+
+            <!-- NÚT ĐIỀU KHIỂN -->
+            <div class="btn-container">
+                <button id="startBtn" class="btn">▶ BẮT ĐẦU</button>
+                <button id="stopBtn" class="btn">⏹ DỪNG</button>
+                <button id="restartBtn" class="btn">🔄 LẠI</button>
+            </div>
+
+            <!-- TRẠNG THÁI -->
+            <div id="statusBox">
+                <div class="status-row"><span class="status-label">Trạng thái:</span><span id="statusText" class="status-value">Đang tải model...</span></div>
+                <div class="status-row"><span class="status-label">Thời gian:</span><span id="timeText" class="status-value">0.00 s</span></div>
+                <div class="status-row"><span class="status-label">Đứng (Z):</span><span id="ampZText" class="status-value">0.000 mm</span></div>
+                <div class="status-row"><span class="status-label">Ngang (X):</span><span id="ampXText" class="status-value">0.000 mm</span></div>
+                <div class="status-row"><span class="status-label">Dọc cầu (Y):</span><span id="ampYText" class="status-value">0.000 mm</span></div>
+                <div class="status-row"><span class="status-label">Lực F(t):</span><span id="forceText" class="status-value">0.0 kN</span></div>
+            </div>
+
+            <!-- KẾT QUẢ PHÂN TÍCH -->
+            <div id="resultsPanel">
+                <div style="color:#4facfe;font-weight:bold;font-size:10px;text-align:center;border-bottom:1px solid #2a4a7a;padding-bottom:4px;margin-bottom:6px;">📊 PHÂN TÍCH DAO ĐỘNG KẾT CẤU</div>
+                <div id="rp_speed_line" style="text-align:center;color:#888;font-size:8px;margin-bottom:6px;"></div>
+                <div style="background:rgba(255,170,0,0.07);border-left:3px solid #ffaa00;padding:6px;border-radius:4px;margin-bottom:5px;">
+                    <div style="color:#ffaa00;font-weight:bold;font-size:9px;">⚡ GIAI ĐOẠN CƯỠNG BỨC</div>
+                    <div class="result-row"><span>Biên độ max:</span><span id="rp_fAmp"></span></div>
+                    <div class="result-row"><span>Tần số:</span><span id="rp_fFreq"></span></div>
+                    <div class="result-row"><span>Chu kỳ:</span><span id="rp_fPer"></span></div>
+                </div>
+                <div style="background:rgba(68,255,153,0.07);border-left:3px solid #44ff99;padding:6px;border-radius:4px;margin-bottom:5px;">
+                    <div style="color:#44ff99;font-weight:bold;font-size:9px;">🔁 GIAI ĐOẠN TỰ DO</div>
+                    <div class="result-row"><span>Biên độ max:</span><span id="rp_dAmp"></span></div>
+                    <div class="result-row"><span>Tần số:</span><span id="rp_dFreq"></span></div>
+                    <div class="result-row"><span>Chu kỳ:</span><span id="rp_dPer"></span></div>
+                    <div class="result-row"><span>Hệ số cản ζ:</span><span id="rp_zeta"></span></div>
+                </div>
+                <div style="background:rgba(79,172,254,0.07);border-left:3px solid #4facfe;padding:6px;border-radius:4px;margin-bottom:5px;">
+                    <div style="color:#4facfe;font-weight:bold;font-size:9px;">📡 TẦN SỐ KÍCH THÍCH</div>
+                    <div><span id="rp_exc_road"></span></div>
+                    <div><span id="rp_exc_cross"></span></div>
+                    <div style="margin-top:2px;">Tần số riêng Mode 1: <strong>0.0455 Hz</strong> | T = 21.98 s</div>
+                </div>
+                <div id="rp_stress" style="margin-bottom:5px;padding:5px;border-radius:3px;font-size:8.5px;border:1px solid #444;"></div>
+                <div id="rp_warn" style="margin-bottom:5px;padding:5px;border-radius:4px;font-size:9px;"></div>
+                <div style="font-size:7.5px;color:#555;text-align:center;margin-bottom:5px;">Điều kiện cộng hưởng: r = ω/ωₙ ≈ 1.0</div>
+                <div style="color:#4facfe;font-weight:bold;font-size:9px;">📋 BẢNG CÁC MODE DAO ĐỘNG RIÊNG</div>
+                <div id="rp_table"></div>
+            </div>
+        </div>
+
+        <!-- RIGHT AREA -->
+        <div id="viewArea">
+            <div id="threeContainer">
+                <div id="loading"><div class="spinner"></div><div id="loadingText">Đang tải mô hình 3D cầu...</div></div>
+                <div id="bridgeWarning">⚠️</div>
+                <div id="dangerBanner"></div>
+            </div>
+            <div id="chartArea">
+                <div class="chart-panel" style="flex:2.2;">
+                    <h4>📈 BIỂU ĐỒ DAO ĐỘNG FEM — REAL-TIME</h4>
+                    <div class="chart-tabs">
+                        <button class="chart-tab tab-all active" data-mode="all">Tất cả</button>
+                        <button class="chart-tab tab-vertical" data-mode="vertical">Đứng (Z)</button>
+                        <button class="chart-tab tab-lateral" data-mode="lateral">Ngang (X)</button>
+                        <button class="chart-tab tab-long" data-mode="longitudinal">Dọc (Y)</button>
+                    </div>
+                    <div class="chart-canvas-wrap"><canvas id="oscilloscopeCanvas"></canvas></div>
+                    <div class="legend">
+                        <div class="legend-item"><div class="legend-color" style="background:#ff2222;"></div><span>Đứng Z</span></div>
+                        <div class="legend-item"><div class="legend-color" style="background:#4466ff;"></div><span>Ngang X</span></div>
+                        <div class="legend-item"><div class="legend-color" style="background:#22cc44;"></div><span>Dọc Y</span></div>
+                    </div>
+                </div>
+                <div class="chart-panel" id="schematicPanel" style="border-right:none;">
+                    <h4>🏗️ SƠ ĐỒ CẦU (Click = đặt sensor)</h4>
+                    <div id="schematicWrap">
+                        <div class="deck-line"></div>
+                        <div class="pylon pylon-left"></div>
+                        <div class="pylon pylon-right"></div>
+                        <div id="truckIcon">🚛</div>
+                        <div id="sensorMarker"></div>
+                        <div id="sensorLabel">MÁY ĐO</div>
+                    </div>
+                    <div style="margin-top:8px; font-size:9px; text-align:center;">Vị trí sensor: <span id="sensorPosText" style="color:#4facfe; font-weight:bold;">50%</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module" src="script.js"></script>
+</body>
+</html>
